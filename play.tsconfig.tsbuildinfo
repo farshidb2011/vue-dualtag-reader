@@ -1,0 +1,1 @@
+{"root":["./src/index.ts","./src/composiables/dualtag.ts","./src/core/apriltag-dual-detector.ts","./src/core/detector-manager.ts","./src/core/dual-tag-processor.ts","./playground/App.vue","./playground/components/AprilTagDetector.vue"],"errors":true,"version":"6.0.3"}

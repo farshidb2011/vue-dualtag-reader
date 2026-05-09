@@ -1,0 +1,70 @@
+{
+  "name": "vue-dualtag-reader",
+  "version": "0.0.1",
+  "description": "",
+  "type": "module",
+  "license": "MIT",
+  "author": {
+    "name": "Farshid Bahadori",
+    "url": "https://github.com/farshidb"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/farshidb/vue-dualtag-reader.git"
+  },
+  "homepage": "https://github.com/farshidb/vue-dualtag-reader#readme",
+  "bugs": {
+    "url": "https://github.com/farshidb/vue-dualtag-reader/issues"
+  },
+  "keywords": [
+    "vue",
+    "vue3"
+  ],
+  "main": "./lib-dist/vue-dualtag-reader.cjs.js",
+  "module": "./lib-dist/vue-dualtag-reader.es.js",
+  "types": "./lib-dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": "./lib-dist/vue-dualtag-reader.es.js",
+      "require": "./lib-dist/vue-dualtag-reader.cjs.js",
+      "types": "./lib-dist/index.d.ts"
+    }
+  },
+  "files": [
+    "lib-dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "dev": "vite --config vite.playground.config.ts",
+    "build-lib": "vue-tsc -p lib.tsconfig.json --declaration --emitDeclarationOnly --outDir lib-dist && vite build --mode lib",
+    "build": "vue-tsc -b && vite build --config vite.playground.config.ts",
+    "build-types": "vue-tsc --declaration --emitDeclarationOnly --outDir lib-dist",
+    "preview": "vite preview --config vite.playground.config.ts",
+    "prepublishOnly": "pnpm run build-lib",
+    "prepack": "pnpm run build-lib"
+  },
+  "packageManager": "pnpm@10.23.0",
+  "engines": {
+    "node": ">=16.0.0"
+  },
+  "peerDependencies": {
+    "vue": "^3.5.0"
+  },
+  "peerDependenciesMeta": {
+    "vue": {
+      "optional": false
+    }
+  },
+  "dependencies": {
+    "vue3cam-lib": "^0.0.6"
+  },
+  "devDependencies": {
+    "@types/node": "^24.12.2",
+    "@vitejs/plugin-vue": "^6.0.6",
+    "@vue/tsconfig": "^0.9.1",
+    "typescript": "~6.0.2",
+    "vite": "^8.0.10",
+    "vue-tsc": "^3.2.7"
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "files": [],
+  "references": [
+    { "path": "./play.tsconfig.json" },
+    { "path": "./lib.tsconfig.json" }
+  ]
+}
