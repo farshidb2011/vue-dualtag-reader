@@ -38,6 +38,7 @@ export default defineConfig(() => {
       outDir: 'lib-dist',
       emptyOutDir: false,
       copyPublicDir: false,
+      assetsInlineLimit: 0,
       lib: {
         entry: path.resolve(__dirname, "src/index.ts"),
         name: "DualTagReader",

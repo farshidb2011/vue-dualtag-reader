@@ -1,4 +1,8 @@
 import type { TagDetection } from './dual-tag-processor';
+import detectorWorkerSource from '../scripts/detector-worker.js?raw';
+import apriltagWasmSource from '../scripts/apriltag_wasm.js?raw';
+import apriltagWasmWrapperSource from '../scripts/apriltag-wasm-wrapper.js?raw';
+import apriltagWasmBinaryUrl from '../scripts/apriltag_wasm.wasm?url';
 
 export type PendingRequestType = 'initialize' | 'setup' | 'addFamily' | 'setParameters' | 'detect' | 'cleanup';
 
@@ -37,7 +41,56 @@ export interface DetectorStatus {
   processingTime: number;
 }
 
-const WORKER_SCRIPT_URL = new URL('../scripts/detector-worker.js', import.meta.url);
+let workerBlobUrl: string | null = null;
+let wasmScriptUrl: string | null = null;
+let wrapperScriptUrl: string | null = null;
+
+function createWorkerBlobUrl(): string {
+  if (typeof URL === 'undefined' || typeof Blob === 'undefined') {
+    throw new Error('Browser environment required to create AprilTag worker.');
+  }
+
+  if (!wasmScriptUrl) {
+    const wasmBlob = new Blob([apriltagWasmSource], { type: 'application/javascript' });
+    wasmScriptUrl = URL.createObjectURL(wasmBlob);
+  }
+
+  if (!wrapperScriptUrl) {
+    const patchedWrapperSource = apriltagWasmWrapperSource.replace(
+      'this.module = await AprilTagWasm();',
+      `this.module = await AprilTagWasm({ locateFile: () => ${JSON.stringify(apriltagWasmBinaryUrl)} });`
+    );
+    const wrapperBlob = new Blob([patchedWrapperSource], { type: 'application/javascript' });
+    wrapperScriptUrl = URL.createObjectURL(wrapperBlob);
+  }
+
+  if (!workerBlobUrl) {
+    const patchedWorkerSource = detectorWorkerSource.replace(
+      /importScripts\(`\$\{workerBase\}apriltag_wasm\.js`,\s*`\$\{workerBase\}apriltag-wasm-wrapper\.js`\);/,
+      `importScripts(${JSON.stringify(wasmScriptUrl)}, ${JSON.stringify(wrapperScriptUrl)});`
+    );
+
+    const workerBlob = new Blob([patchedWorkerSource], { type: 'application/javascript' });
+    workerBlobUrl = URL.createObjectURL(workerBlob);
+  }
+
+  return workerBlobUrl;
+}
+
+function revokeWorkerBlobUrls(): void {
+  if (workerBlobUrl) {
+    URL.revokeObjectURL(workerBlobUrl);
+    workerBlobUrl = null;
+  }
+  if (wasmScriptUrl) {
+    URL.revokeObjectURL(wasmScriptUrl);
+    wasmScriptUrl = null;
+  }
+  if (wrapperScriptUrl) {
+    URL.revokeObjectURL(wrapperScriptUrl);
+    wrapperScriptUrl = null;
+  }
+}
 
 export class AprilTagDetectorManager {
   public worker: Worker | null;
@@ -82,7 +135,7 @@ export class AprilTagDetectorManager {
     return new Promise((resolve, reject) => {
       try {
         console.log('Creating worker...');
-        this.worker = new Worker(WORKER_SCRIPT_URL, { type: 'classic' });
+        this.worker = new Worker(createWorkerBlobUrl(), { type: 'classic' });
         console.log('Worker created successfully');
 
         this.worker.onmessage = (event: MessageEvent<WorkerMessage>) => {
@@ -91,7 +144,11 @@ export class AprilTagDetectorManager {
 
         this.worker.onerror = (error: ErrorEvent) => {
           this.initializing = false;
-          const errorMsg = `Worker error: ${error.message || 'unknown error'} at ${error.filename}:${error.lineno}`;
+          const message = error.message || (error.error && (error.error as Error).message) || 'unknown error';
+          const filename = error.filename || (error.error && (error.error as any).fileName) || 'undefined';
+          const lineno = error.lineno || (error.error && (error.error as any).lineNumber) || 'undefined';
+          const colno = error.colno || (error.error && (error.error as any).columnNumber) || 'undefined';
+          const errorMsg = `Worker error: ${message} at ${filename}:${lineno}:${colno}`;
           console.error(errorMsg, error);
           this.callbacks.onError?.(new Error(errorMsg));
           reject(new Error(errorMsg));
@@ -312,6 +369,7 @@ export class AprilTagDetectorManager {
       this.worker = null;
     }
 
+    revokeWorkerBlobUrls();
     this.initialized = false;
     this.initializing = false;
     this.workerBusy = false;
