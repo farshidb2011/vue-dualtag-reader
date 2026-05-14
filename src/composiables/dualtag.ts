@@ -250,7 +250,6 @@ export const useDualTag = () => {
 
   onBeforeUnmount(() => {
     stopScanner();
-    stop();
     if (dualTagDetector !== null) {
       if (dualTagDetector.detectorManager !== null) {
         dualTagDetector.detectorManager.terminate();
