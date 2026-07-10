@@ -1,12 +1,25 @@
-import { MaybeRef, nextTick, onBeforeUnmount, ref, toValue } from "vue";
+import { MaybeRef, onBeforeUnmount, ref, toValue } from "vue";
 import {
   AprilTagDualDetector,
   AprilTagDualDetectorConfig,
 } from "../core/apriltag-dual-detector";
 import type { DualTagDetection, Point } from "../core/dual-tag-processor";
+import {
+  type DualTagImageSource,
+  type ImageScanResult,
+  resolveImageSource,
+} from "../core/image-source";
+
+const DEFAULT_CONFIG: AprilTagDualDetectorConfig = {
+  showSearchAreas: true,
+  sizeRatioTolerance: 0.3,
+  expectedSizeRatio: 0.97,
+  minConfidence: 0.01,
+};
 
 export const useDualTag = () => {
-  let dualTagDetector: AprilTagDualDetector | null;
+  let dualTagDetector: AprilTagDualDetector | null = null;
+  let initPromise: Promise<void> | null = null;
   let animatedId: number | undefined;
   let lastProccessTime = 0;
   let isProcessing = false;
@@ -15,6 +28,8 @@ export const useDualTag = () => {
 
   const canvas = ref<HTMLCanvasElement>();
   const video = ref<HTMLVideoElement>();
+  const isReady = ref(false);
+  const isInitializing = ref(false);
 
   // ─── Config ───────────────────────────────────────────────────────────────
   const TRACK_LOST_FRAMES = 8; // faster cleanup
@@ -28,6 +43,46 @@ export const useDualTag = () => {
 
   const trackedDetections = new Map<number, TrackedDetection>();
   let lastRenderTime = 0; // for delta-time smoothing
+
+  const ensureDetector = async (
+    config: AprilTagDualDetectorConfig = {},
+  ): Promise<AprilTagDualDetector> => {
+    if (dualTagDetector?.isReady()) {
+      dualTagDetector.updateConfiguration({ ...DEFAULT_CONFIG, ...config });
+      return dualTagDetector;
+    }
+
+    if (initPromise) {
+      await initPromise;
+      if (dualTagDetector) {
+        dualTagDetector.updateConfiguration({ ...DEFAULT_CONFIG, ...config });
+        return dualTagDetector;
+      }
+    }
+
+    initPromise = (async () => {
+      isInitializing.value = true;
+      try {
+        if (!dualTagDetector) {
+          dualTagDetector = new AprilTagDualDetector({
+            ...DEFAULT_CONFIG,
+            ...config,
+          });
+        } else {
+          dualTagDetector.updateConfiguration({ ...DEFAULT_CONFIG, ...config });
+        }
+
+        await dualTagDetector.initialize();
+        isReady.value = true;
+      } finally {
+        isInitializing.value = false;
+        initPromise = null;
+      }
+    })();
+
+    await initPromise;
+    return dualTagDetector!;
+  };
 
   // ─── Helpers ──────────────────────────────────────────────────────────────
   const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -179,6 +234,7 @@ export const useDualTag = () => {
 
     ctx.globalAlpha = 1;
   }
+
   function clearCanvas(ctx: CanvasRenderingContext2D) {
     if (!canvas.value) {
       return;
@@ -190,10 +246,53 @@ export const useDualTag = () => {
     ctx.clearRect(0, 0, canvas.value.width, canvas.value.height);
   }
 
+  const initDetector = async (config: AprilTagDualDetectorConfig = {}) => {
+    await ensureDetector(config);
+  };
+
+  const scanImage = async (
+    source: DualTagImageSource,
+    config: AprilTagDualDetectorConfig = {},
+  ): Promise<ImageScanResult> => {
+    const start = performance.now();
+    try {
+      const detector = await ensureDetector(config);
+      const imageSource = await resolveImageSource(source);
+      const result = await detector.processFrame(imageSource);
+      return {
+        source,
+        dualTags: result.dualTags,
+        processingTime: result.processingTime,
+      };
+    } catch (error) {
+      return {
+        source,
+        dualTags: [],
+        processingTime: performance.now() - start,
+        error: error instanceof Error ? error.message : String(error),
+      };
+    }
+  };
+
+  const scanImages = async (
+    sources: DualTagImageSource[],
+    config: AprilTagDualDetectorConfig = {},
+  ): Promise<ImageScanResult[]> => {
+    await ensureDetector(config);
+    const results: ImageScanResult[] = [];
+
+    for (let index = 0; index < sources.length; index++) {
+      const result = await scanImage(sources[index]!);
+      results.push({ ...result, index });
+    }
+
+    return results;
+  };
+
   const detect = async () => {
     try {
       if (dualTagDetector === null) {
-        throw new Error("Must create instace of DualTagDetector");
+        throw new Error("Must create instance of DualTagDetector");
       }
       if (!canvas.value || !video.value) {
         throw new Error("Canvas or Video refs not provided");
@@ -248,37 +347,30 @@ export const useDualTag = () => {
     }
   };
 
-  onBeforeUnmount(() => {
+  const destroyDetector = () => {
     stopScanner();
-    if (dualTagDetector !== null) {
-      if (dualTagDetector.detectorManager !== null) {
-        dualTagDetector.detectorManager.terminate();
-      }
-      dualTagDetector = null;
+    if (dualTagDetector?.detectorManager) {
+      dualTagDetector.detectorManager.terminate();
     }
+    dualTagDetector = null;
+    initPromise = null;
+    isReady.value = false;
+    isInitializing.value = false;
+  };
+
+  onBeforeUnmount(() => {
+    destroyDetector();
   });
 
   const initDualDetector = async (
     canvasEl: MaybeRef<HTMLCanvasElement>,
     videoEl: MaybeRef<HTMLVideoElement>,
-    config: AprilTagDualDetectorConfig,
+    config: AprilTagDualDetectorConfig = {},
   ) => {
     canvas.value = toValue(canvasEl);
     video.value = toValue(videoEl);
-    nextTick(() => {
-      console.log(canvas.value);
-    });
-    const DEFAULT_CONFIG: AprilTagDualDetectorConfig = {
-      showSearchAreas: true,
-      sizeRatioTolerance: 0.3,
-      expectedSizeRatio: 0.97,
-      minConfidence: 0.01,
-    };
-    dualTagDetector = new AprilTagDualDetector({
-      ...DEFAULT_CONFIG,
-      ...config,
-    });
-    await dualTagDetector.initialize();
+
+    await ensureDetector(config);
 
     // Set canvas dimensions to match video when available
     if (video.value && canvas.value) {
@@ -298,10 +390,16 @@ export const useDualTag = () => {
   };
 
   return {
+    initDetector,
     initDualDetector,
+    scanImage,
+    scanImages,
     drawDualTags,
     clearCanvas,
     startScanner,
     stopScanner,
+    destroyDetector,
+    isReady,
+    isInitializing,
   };
 };
