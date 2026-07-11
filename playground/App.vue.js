@@ -2,7 +2,7 @@
 /// <reference types="../node_modules/.pnpm/@vue+language-core@3.2.8/node_modules/@vue/language-core/types/props-fallback.d.ts" />
 import { onMounted } from 'vue';
 import { useCamera } from 'vue3cam-lib';
-import { useDualTag } from '@/composiables/dualtag';
+import { useDualTag } from '@/composables/dualtag';
 const { video, canvas, ...camera } = useCamera();
 const { drawDualTag, initDualDetector, startScanner, stopScanner } = useDualTag();
 // const video = ref<HTMLVideoElement | null>(null);

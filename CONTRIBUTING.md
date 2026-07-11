@@ -156,8 +156,8 @@ When submitting code:
 ```
 vue-dualtag-reader/
 ├── src/                    # Source code
-│   ├── composiable/       # Vue composables
-│   │   └── zbar.ts        # Main useZbar composable
+│   ├── composables/       # Vue composables
+│   │   └── dualtag.ts     # Main useDualTag composable
 │   ├── core/              # Core logic
 │   └── types/             # Type definitions
 ├── playground/            # Demo application

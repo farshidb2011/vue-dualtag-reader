@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue';
 import { useCamera } from 'vue3cam-lib';
-import { useDualTag } from '@/composiables/dualtag';
+import { useDualTag } from '@/composables/dualtag';
 
 const { video, canvas, ...camera } = useCamera();
 const { drawDualTags, initDualDetector, startScanner, stopScanner, clearCanvas } = useDualTag();
