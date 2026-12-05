@@ -16,6 +16,41 @@ pnpm add vue-dualtag-reader
 npm install vue-dualtag-reader
 ```
 
+### Install from a local build (before publishing)
+
+```bash
+# inside this repo: builds lib-dist/ and creates vue-dualtag-reader-<version>.tgz
+pnpm pack          # or: npm pack
+
+# inside the other project
+pnpm add /path/to/vue-dualtag-reader-1.2.0.tgz
+```
+
+The tarball contains only `lib-dist/`, `README.md`, `LICENSE` and `package.json` (no playground or sources). The WASM binary and worker are bundled inside the library, so no extra files need to be served.
+
+## Getting the detected code
+
+Every detection is a `DualTagDetection`. Its `id` is the single composite code of the dual tag (`tag41Id × 48714 + tag52Id`). If nothing was found, `dualTags` is an empty array.
+
+```ts
+import { useDualTag, AprilTagDualDetector } from 'vue-dualtag-reader';
+
+const { scanImage } = useDualTag();
+
+const { dualTags, error } = await scanImage(file); // File, Blob, URL, <img>, canvas or ImageData
+if (error) throw new Error(error);
+
+const code = dualTags[0]?.id;          // composite code, e.g. 97428 (undefined if no tag found)
+
+if (code !== undefined) {
+  const { tag41Id, tag52Id } = AprilTagDualDetector.decodeDualTagId(code);
+}
+```
+
+For live camera scanning the same objects arrive in the `onDetection` / `onDualTagFound` callbacks (see below).
+
+> Call `useDualTag()` inside a component's `setup` (or `<script setup>`) so the detector is released automatically on unmount. Outside a component, call `destroyDetector()` yourself when done.
+
 ## Quick start
 
 ### Scan a single image

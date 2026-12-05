@@ -56,9 +56,11 @@ function createWorkerBlobUrl(): string {
   }
 
   if (!wrapperScriptUrl) {
+    // Blob workers cannot resolve relative URLs, so make the wasm URL absolute.
+    const absoluteWasmUrl = new URL(apriltagWasmBinaryUrl, self.location.href).href;
     const patchedWrapperSource = apriltagWasmWrapperSource.replace(
       'this.module = await AprilTagWasm();',
-      `this.module = await AprilTagWasm({ locateFile: () => ${JSON.stringify(apriltagWasmBinaryUrl)} });`
+      `this.module = await AprilTagWasm({ locateFile: () => ${JSON.stringify(absoluteWasmUrl)} });`
     );
     const wrapperBlob = new Blob([patchedWrapperSource], { type: 'application/javascript' });
     wrapperScriptUrl = URL.createObjectURL(wrapperBlob);

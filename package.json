@@ -25,9 +25,9 @@
   "types": "./lib-dist/index.d.ts",
   "exports": {
     ".": {
+      "types": "./lib-dist/index.d.ts",
       "import": "./lib-dist/vue-dualtag-reader.es.js",
-      "require": "./lib-dist/vue-dualtag-reader.cjs.js",
-      "types": "./lib-dist/index.d.ts"
+      "require": "./lib-dist/vue-dualtag-reader.cjs.js"
     }
   },
   "files": [
